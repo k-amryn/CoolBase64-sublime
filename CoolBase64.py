@@ -6,6 +6,13 @@ import webbrowser
 import sublime_plugin
 import sublime
 
+def fill_str(s):
+    if len(s) % 4 == 2:
+        s += "=="
+    elif len(s) % 4 == 3:
+        s += "="
+    return s
+
 class Base64EncodeCommand(sublime_plugin.TextCommand):
     def run(self, edit):
         view = self.view
@@ -23,12 +30,7 @@ class Base64DecodeCommand(sublime_plugin.TextCommand):
         for s in view.sel():
             if s.empty():
                 continue
-            enc_s = view.substr(s)
-            if len(enc_s) % 4 == 2:
-                enc_s += "=="
-            elif len(enc_s) % 4 == 3:
-                enc_s += "="
-
+            enc_s = fill_str(view.substr(s))
             decoded = base64.decodebytes(enc_s.encode())
             try:
                 decodedstring = decoded.decode("utf-8").replace("\r", "")
@@ -85,7 +87,6 @@ class Base64SaveAsBinaryCommand(sublime_plugin.TextCommand):
                 if selected_path:
                     with open(selected_path, 'wb') as f:
                         f.write(binary_data)
-                # Переходим к следующему выделению, независимо от того, сохранили или отменили
                 process(index + 1)
 
             sublime.save_dialog(on_done, directory=path, name=suggested_name)
@@ -96,11 +97,7 @@ class Base64SaveAsBinaryCommand(sublime_plugin.TextCommand):
         for s in view.sel():
             if s.empty():
                 continue
-            enc_s = view.substr(s)
-            if len(enc_s) % 4 == 2:
-                enc_s += "=="
-            elif len(enc_s) % 4 == 3:
-                enc_s += "="
+            enc_s = fill_str(view.substr(s))
 
             if view.file_name():
                 path = view.file_name().rsplit('\\', 1)[0]
