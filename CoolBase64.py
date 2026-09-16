@@ -6,6 +6,13 @@ import webbrowser
 import sublime_plugin
 import sublime
 
+def fill_str(s):
+    if len(s) % 4 == 2:
+        s += "=="
+    elif len(s) % 4 == 3:
+        s += "="
+    return s
+
 class Base64EncodeCommand(sublime_plugin.TextCommand):
     def run(self, edit):
         view = self.view
@@ -22,9 +29,9 @@ class Base64DecodeCommand(sublime_plugin.TextCommand):
         view = self.view
         for s in view.sel():
             if s.empty():
-                break
-
-            decoded = base64.decodebytes(view.substr(s).encode())
+                continue
+            enc_s = fill_str(view.substr(s))
+            decoded = base64.decodebytes(enc_s.encode())
             try:
                 decodedstring = decoded.decode("utf-8").replace("\r", "")
             except UnicodeDecodeError:
@@ -69,18 +76,28 @@ class CopyFileAsBase64WebUrlCommand(sublime_plugin.WindowCommand):
 
         print("%s copied as %s Base64 Web URL" % (fileinfo["file_name"], datatype))
 
-class Base64SaveAsBinaryCommand(sublime_plugin.TextCommand): 
+class Base64SaveAsBinaryCommand(sublime_plugin.TextCommand):
     def run(self, edit):
-        def save_decoded_binary(selected_path):
-            if not selected_path:
+        def process(index):
+            if index >= len(selections):
                 return
-            with open(selected_path, 'wb') as f:
-                f.write(binary_data)
+            binary_data, path, suggested_name = selections[index]
+
+            def on_done(selected_path):
+                if selected_path:
+                    with open(selected_path, 'wb') as f:
+                        f.write(binary_data)
+                process(index + 1)
+
+            sublime.save_dialog(on_done, directory=path, name=suggested_name)
 
         view = self.view
+        selections = []
+
         for s in view.sel():
             if s.empty():
-                break
+                continue
+            enc_s = fill_str(view.substr(s))
 
             if view.file_name():
                 path = view.file_name().rsplit('\\', 1)[0]
@@ -89,5 +106,7 @@ class Base64SaveAsBinaryCommand(sublime_plugin.TextCommand):
                 path = ""
                 suggested_name = "decoded_file"
 
-            binary_data = base64.b64decode(view.substr(s))
-            sublime.save_dialog(save_decoded_binary, directory=path, name=suggested_name)
+            binary_data = base64.b64decode(enc_s)
+            selections.append((binary_data, path, suggested_name))
+
+        process(0)
